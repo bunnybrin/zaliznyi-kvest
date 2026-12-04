@@ -92,6 +92,15 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .cnt .disp{font-size:clamp(36px,7vw,64px);color:var(--gold)}
 .cnt small{display:block;font-size:14px;color:var(--mut)}
 #exName{color:var(--ink);font-weight:700;font-size:16px}
+.phfigs{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 14px}.phfigs div{background:var(--p2);border-radius:14px;padding:8px 10px;text-align:center}.phfigs small{display:block;font-size:13px;color:var(--mut)}
+.cnt{display:flex;align-items:center;gap:12px}
+.exfig{display:block;width:76px;height:46px;color:var(--gold)}
+.bigfig .exfig{width:170px;height:102px;margin:6px auto 2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;position:relative;z-index:3}
+.chip{min-height:30px;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:500;background:#120e1cb3;border:1px solid #fff3;white-space:nowrap}
+.chip.on{background:var(--gold);color:#1a1206;border-color:var(--gold);font-weight:700}
+.chip.done{opacity:.55;text-decoration:line-through}
+.chip[disabled]{cursor:default}
 .combo{background:var(--ember);color:#fff;font-weight:800;border-radius:14px;padding:6px 12px;font-family:Unbounded,sans-serif;font-size:18px}
 .gauge{position:absolute;right:14px;bottom:14px;width:18px;height:40%;background:#120e1cb3;border-radius:9px;overflow:hidden;border:2px solid #fff3}
 .gauge i{position:absolute;left:0;right:0;bottom:0;background:var(--gold);transition:height .08s}
@@ -152,7 +161,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 @media(min-width:900px){#battle{grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ctrl{grid-column:1/3}}
 @media(max-width:900px){.grid1{grid-template-columns:minmax(0,1fr)}.map{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.ups .up{grid-template-columns:minmax(0,1fr)}.foe{grid-template-columns:minmax(0,1fr);padding:18px}.foe .spr{max-height:200px;order:-1}.map{grid-template-columns:minmax(0,1fr)}.hero{margin-left:0;width:100%}.hero .bar{width:100%}.hero>div:nth-child(2){flex:1}.acts{grid-template-columns:minmax(0,1fr)}.mbox .spr{width:110px;height:110px}}
-@media(max-width:700px){#battle{grid-template-rows:minmax(0,24%) minmax(0,1fr) auto}.arena .spr{height:calc(100% - 50px)}.bubble{top:54px;font-size:13px}.ctrl{grid-template-columns:minmax(0,1fr)}.meters{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px}.cbtn{flex-wrap:nowrap}.cbtn button{flex:1;font-size:15px;padding:8px 6px;line-height:1.15}#flip{flex:0 0 52px}.cnt{padding:6px 12px}.cnt .disp{font-size:40px}.cmsg span{font-size:14px}}
+@media(max-width:700px){#battle{grid-template-rows:minmax(0,30%) minmax(0,1fr) auto}.arena .spr{height:calc(100% - 50px)}.bubble{top:54px;font-size:13px}.ctrl{grid-template-columns:minmax(0,1fr)}.meters{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px}.cbtn{flex-wrap:nowrap}.cbtn button{flex:1;font-size:15px;padding:8px 6px;line-height:1.15}#flip{flex:0 0 52px}.cnt{padding:6px 12px;gap:8px}.cnt .disp{font-size:40px}.exfig{width:56px;height:34px}.bigfig .exfig{width:140px;height:84px}.arena .spr{height:calc(100% - 84px)}.cmsg span{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.bob,.shake{animation:none}}
 </style>
 </head>
@@ -172,14 +181,14 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 
 <section id="battle" hidden>
   <div class="arena" id="arena">
-    <div class="bhead"><b id="bName"></b><div class="bhp"><i id="bHp"></i><span id="bHpT"></span></div></div>
+    <div class="bhead"><b id="bName"></b><div class="bhp"><i id="bHp"></i><span id="bHpT"></span></div><div class="chips" id="chips" hidden></div></div>
     <div class="bubble" id="bSay"></div>
     <div class="spr" id="bFig"></div>
   </div>
   <div class="cam" id="cam">
     <video id="vid" playsinline muted autoplay></video>
     <canvas id="cv"></canvas>
-    <div class="hud"><div class="cnt"><small id="exName"></small><div class="disp" id="cntN">0</div><small id="cntSub"></small></div><div class="combo" id="combo" hidden></div></div>
+    <div class="hud"><div class="cnt"><span id="exFig"></span><div><small id="exName"></small><div class="disp" id="cntN">0</div><small id="cntSub"></small></div></div><div class="combo" id="combo" hidden></div></div>
     <div class="gauge" id="gauge"><i id="gaugeI"></i></div>
     <div class="cmsg"><span id="cmsg">Готуємо камеру…</span></div>
     <div class="over" id="over" hidden></div>
@@ -191,7 +200,6 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
     </div>
     <div class="cbtn">
       <button id="plus" title="Зарахувати повтор вручну (пробіл)">+1</button>
-      <button id="swap" hidden>Інша вправа</button>
       <button id="flip" title="Перемкнути камеру">⇄</button>
       <button id="quit">Завершити підхід</button>
     </div>
@@ -316,6 +324,7 @@ const DUMMY={e:'Тренувальне опудало',s:'dummy',q:'Бий ск�
 /* home */
 const flameSVG=`<svg width="18" height="20" viewBox="0 0 18 20"><path d="M9 0C10 5 16 7 16 13A7 7 0 0 1 2 13C2 9 5 8 5 4C7 6 8 7 9 0Z" fill="#ff9a3d"/></svg>`;
 function phList(ph){return ph.map(([e,n])=>`<span class="ph">${EX[e].n} ×${n}${e==='plank'?' с':''}</span>`).join('')}
+function phFigs(ph){return`<div class="phfigs">${[...new Set(ph.map(p=>p[0]))].map(e=>`<div>${figSVG(e)}<small>${EX[e].n}</small></div>`).join('')}</div>`}
 function fhp(ci,si){const F=S.fights[fkey(ci,si)];if(!F)return'';return`<div class="fhp"><div class="bar"><i style="width:${F.hp/F.total*100}%"></i></div><small>Поранений: ${F.hp} / ${F.total} HP · підходів: ${F.sets}</small></div>`}
 function renderHome(){
  const lv=level(),k=streak();
@@ -336,7 +345,7 @@ function modal(html,btns){const h=$('#modalHost');h.innerHTML=`<div class="modal
 const paras=t=>t.split('\n\n').map(p=>`<p>${p}</p>`).join('');
 function brief(ci,si){
  const c=CH[ci],f=c.st[si];
- const show=()=>modal(`<div class="spr">${svg(f)}</div><span class="tag" style="background:${c.cc}33">${c.n}</span><h2>${f.e}</h2><p class="quote">«${f.q}»</p><p><b>Бій із ${f.ph.length>1?f.ph.length+' фаз':'однієї фази'}:</b></p><div class="phs">${phList(phOf(f))}</div>${fhp(ci,si)}${f.b?'<p style="font-size:15px"><b>Бос витривалий.</b> Бий його в кілька підходів: завершуй підхід, коли втомишся, відпочивай і повертайся — навіть завтра. Рани ворога зберігаються.</p>':''}<p class="mut" style="font-size:15px"><b>Камера на першу вправу:</b> ${EX[f.ph[0][0]].hint}</p><p class="mut" style="font-size:14px">Кожен повтор — удар. Якщо довго стоїш без руху, ворог б'є у відповідь.</p>`,[['Назад'],['До бою',()=>startBattle({ci,si,f,ph:phOf(f)}),'btn-main']]);
+ const show=()=>modal(`<div class="spr">${svg(f)}</div><span class="tag" style="background:${c.cc}33">${c.n}</span><h2>${f.e}</h2><p class="quote">«${f.q}»</p><p><b>Бій із ${f.ph.length>1?f.ph.length+' фаз':'однієї фази'}:</b></p>${phFigs(f.ph)}<div class="phs">${phList(phOf(f))}</div>${fhp(ci,si)}${f.b?'<p style="font-size:15px"><b>Бос витривалий.</b> Бий його в кілька підходів: завершуй підхід, коли втомишся, відпочивай і повертайся — навіть завтра. Рани ворога зберігаються.</p>':''}<p class="mut" style="font-size:15px"><b>Камера на першу вправу:</b> ${EX[f.ph[0][0]].hint}</p><p class="mut" style="font-size:14px">Кожен повтор — удар. Якщо довго стоїш без руху, ворог б'є у відповідь.</p>`,[['Назад'],['До бою',()=>startBattle({ci,si,f,ph:phOf(f)}),'btn-main']]);
  if(si===0&&S.seenCh<ci&&ci===S.ch){S.seenCh=ci;save();modal(`<h2>Розділ ${ci+1}. ${c.n}</h2>${paras(c.intro)}`,[['Далі',show,'btn-main']])}else show();
 }
 function arenaPick(){modal(`<h2>Арена</h2><p>Вільне тренування без ворога, що б'є у відповідь. Усі повтори йдуть у присягу дня, досвід і літопис.</p><div class="exlist">${Object.keys(EX).map(e=>`<button data-e="${e}">${EX[e].n}</button>`).join('')}</div>`,[['Закрити']]);document.querySelectorAll('.exlist button').forEach(b=>b.onclick=()=>{$('#modalHost').innerHTML='';startBattle({arena:1,f:DUMMY,ph:[[b.dataset.e,Infinity]]})})}
@@ -449,14 +458,26 @@ async function startBattle(cfg){
 }
 /* Deep squat with hands reaching down looks like a push-up to the arms alone: bent knees + hips well below shoulders = squat. */
 function squatLike(raw,asp){const p=raw.map(q=>({x:q.x*asp,y:q.y,v:q.visibility??1}));for(const[h,k,a,s]of[[23,25,27,11],[24,26,28,12]])if(p[h].v>.5&&p[k].v>.5&&p[a].v>.5&&ang(p[h],p[k],p[a])<120&&p[h].y-p[s].y>.08)return true;return false}
+/* Stick-figure pictograms: two poses per exercise, SMIL-tweened, so the player sees the movement at a glance. */
+const POSE={
+ squat:[{l:[[[50,56],[50,42],[50,28],[50,12]],[[50,13],[60,14],[71,14]]],h:[50,5]},{l:[[[50,56],[63,46],[42,43],[52,27]],[[52,28],[62,30],[73,30]]],h:[55,20]}],
+ pushup:[{l:[[[12,55],[31,48],[48,41],[74,31]],[[74,31],[75,43],[76,55]]],h:[84,26]},{l:[[[12,55],[31,51],[48,48],[74,46]],[[74,46],[66,42],[76,55]]],h:[85,44]}],
+ situp:[{l:[[[72,55],[58,40],[44,54],[20,54]],[[20,54],[14,47],[13,52]]],h:[12,51]},{l:[[[72,55],[58,40],[44,54],[50,31]],[[50,31],[55,26],[52,22]]],h:[52,22]}],
+ jack:[{l:[[[46,56],[48,42],[50,30],[52,42],[54,56]],[[50,30],[50,14]],[[42,33],[45,24],[50,14],[55,24],[58,33]]],h:[50,7]},{l:[[[34,56],[42,43],[50,30],[58,43],[66,56]],[[50,30],[50,14]],[[34,2],[41,8],[50,14],[59,8],[66,2]]],h:[50,7]}],
+ plank:[{l:[[[12,55],[45,45],[72,37]],[[72,37],[72,53],[88,53]]],h:[82,32]},{l:[[[12,55],[45,44],[72,36]],[[72,36],[72,53],[88,53]]],h:[82,31]}]
+};
+function figSVG(e){const[A,B2]=POSE[e],d=e==='jack'?1.2:e==='plank'?3:2,pt=l=>l.map(q=>q.join(',')).join(' '),an=(at,a,b)=>`<animate attributeName="${at}" values="${a};${b};${a}" dur="${d}s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.5;1" keySplines=".45 0 .55 1;.45 0 .55 1"/>`;
+ return`<svg class="exfig" viewBox="0 0 100 60" aria-hidden="true"><line x1="4" y1="58" x2="96" y2="58" stroke="currentColor" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"/>${A.l.map((l,i)=>`<polyline points="${pt(l)}" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">${an('points',pt(l),pt(B2.l[i]))}</polyline>`).join('')}<circle r="5.5" fill="currentColor" cx="${A.h[0]}" cy="${A.h[1]}">${an('cx',A.h[0],B2.h[0])}${an('cy',A.h[1],B2.h[1])}</circle></svg>`}
+function switchTo(j){if(!B||B.over||B.arena||B.lefts[j]<=0||j===B.pi)return;B.rest=null;B.restTo=null;B.cdOn=false;showOver('');setPhase(j);B.startAt=performance.now()+4000}
 function altCounter(e){return e==='squat'?mkPushup():e==='pushup'?mkCounter('squat'):null}
-function setPhase(i){B.pi=i;const e=B.ph[i][0];B.ex=e;B.left=B.lefts[i];B.done=0;B.counter=mkCounter(e);B.alt=altCounter(e);B.altT=[];B.mainT=performance.now();B.lastAct=performance.now();$('#exName').textContent=EX[e].n+(B.ph.length>1?` · фаза ${i+1}/${B.ph.length}`:'');$('#swap').hidden=B.arena||B.lefts.filter(x=>x>0).length<2;renderHUD()}
+function setPhase(i){B.pi=i;const e=B.ph[i][0];B.ex=e;B.left=B.lefts[i];B.done=0;B.counter=mkCounter(e);B.alt=altCounter(e);B.altT=[];B.mainT=performance.now();B.lastAct=performance.now();$('#exName').textContent=EX[e].n;$('#exFig').innerHTML=figSVG(e);B.cdOn=false;renderHUD()}
 function renderHUD(){
  if(!B)return;const inf=B.left===Infinity;
  $('#bName').textContent=B.f.e+(B.arena?'':` · підхід ${B.set}`);
  $('#cntN').textContent=inf?B.done:B.left;$('#cntSub').textContent=inf?EX[B.ex].u+' зроблено':`залишилось ${EX[B.ex].u}`;
  const pct=inf?100:B.hpLeft/B.total*100;$('#bHp').style.width=pct+'%';$('#bHpT').textContent=inf?'∞':`${B.hpLeft} / ${B.total}`;
  $('#heroHp').style.width=B.heroHp/heroMax()*100+'%';
+ const chs=$('#chips');chs.hidden=B.arena||B.ph.length<2;if(!chs.hidden)chs.innerHTML=B.ph.map((p,i)=>{const l=B.lefts[i],dn=l<=0;return`<button class="chip ${i===B.pi?'on':''} ${dn?'done':''}" data-j="${i}" ${dn||i===B.pi?'disabled':''} title="${dn||i===B.pi?'':'Перейти до цієї вправи'}">${EX[p[0]].n} ${dn?'✓':l+(p[0]==='plank'?' с':'')}</button>`}).join('');
  const cb=$('#combo');cb.hidden=B.combo<3;cb.textContent='Комбо ×'+B.combo;
 }
 function bubble(t){const b=$('#bSay');b.textContent=t;b.style.opacity=1;clearTimeout(bubble.t);bubble.t=setTimeout(()=>b.style.opacity=0,3500)}
@@ -484,7 +505,7 @@ function hit(crit){
 }
 function restScreen(title,e,n,sec){
  B.rest=performance.now()+sec*1000;
- showOver(`<div><div class="disp">${title}</div><p>Далі: <b>${EX[e].n} ×${n}${e==='plank'?' с':''}</b></p><p class="mut" style="max-width:420px">${EX[e].hint}</p><p class="disp" id="restN" style="font-size:40px;color:var(--ink)">${sec}</p><button class="btn-main" id="restGo">Я готовий</button></div>`);
+ B.cdOn=false;showOver(`<div><div class="disp">${title}</div><p>Далі: <b>${EX[e].n} ×${n}${e==='plank'?' с':''}</b></p><div class="bigfig">${figSVG(e)}</div><p class="mut" style="max-width:420px">${EX[e].hint}</p><p class="disp" id="restN" style="font-size:40px;color:var(--ink)">${sec}</p><button class="btn-main" id="restGo">Я готовий</button></div>`);
  $('#restGo').onclick=()=>B.rest=1;
 }
 function mismatch(){
@@ -492,9 +513,6 @@ function mismatch(){
  if(j>=0){B.over=true;const b=B;modal(`<h2>Це ж ${other==='pushup'?'віджимання':'присідання'}!</h2><p>Зараз фаза «${EX[b.ex].n}». Переключитись на ${EX[other].n.toLowerCase()} — у цього ворога ще ${b.lefts[j]} ${EX[other].u}?</p>`,[['Ні, залишити',()=>{b.over=false;b.noAsk=true;b.lastAct=performance.now()}],['Так, переключити',()=>{b.over=false;setPhase(j);b.startAt=performance.now()+4000},'btn-main']])}
  else{bubble(`Зараз потрібні ${EX[B.ex].n.toLowerCase()}, а не ${EX[other].n.toLowerCase()}!`);$('#cmsg').textContent=`Зараз: ${EX[B.ex].n}`}
 }
-function swapPick(){if(!B||B.over||B.arena)return;const b=B;b.over=true;
- modal(`<h2>Змінити вправу</h2><p>Фази можна бити в будь-якому порядку.</p><div class="exlist">${b.ph.map((p,i)=>b.lefts[i]>0?`<button data-j="${i}" ${i===b.pi?'class="btn-main"':''}>${EX[p[0]].n} · ${b.lefts[i]}${p[0]==='plank'?' с':''}</button>`:'').join('')}</div>`,[['Скасувати',()=>{b.over=false;b.lastAct=performance.now()}]]);
- document.querySelectorAll('.exlist button[data-j]').forEach(bt=>bt.onclick=()=>{$('#modalHost').innerHTML='';b.over=false;b.rest=null;b.restTo=null;showOver('');setPhase(+bt.dataset.j);b.startAt=performance.now()+4000})}
 function phaseDone(){
  const j=nextIdx();if(j>=0){B.restTo=j;const e=B.ph[j][0],n=B.lefts[j];beep(660,.15,'triangle');restScreen('Перепочинок',e,n,15);bubble('Відпочиваєш? Я теж… назавжди…')}
  else finish(true);
@@ -509,7 +527,7 @@ function loop(){
   else if(!lm){drawSk(null);if(now>=B.startAt&&!B.rest)$('#cmsg').textContent='Тебе не видно — стань у кадр повністю'}
  }
  if(B.over)return;
- if(now<B.startAt){const s=Math.ceil((B.startAt-now)/1000);if(B.cd!==s){B.cd=s;showOver(`<div><div class="mut">Зараз</div><div class="disp">${EX[B.ex].n}${B.left===Infinity?'':' ×'+B.left}</div><p class="mut" style="max-width:440px;font-size:14px">${EX[B.ex].hint}</p><div class="disp" style="font-size:64px;color:var(--ink)">${s}</div></div>`)}B.lastAct=now;return}B.cd=0;
+ if(now<B.startAt){const s=Math.ceil((B.startAt-now)/1000);if(!B.cdOn){B.cdOn=true;showOver(`<div><div class="mut">Зараз</div><div class="disp">${EX[B.ex].n}${B.left===Infinity?'':' ×'+B.left}</div><div class="bigfig">${figSVG(B.ex)}</div><p class="mut" style="max-width:440px;font-size:14px;margin:0 auto 4px">${EX[B.ex].hint}</p><div class="disp" id="cdN" style="font-size:56px;color:var(--ink)"></div></div>`)}const cn=$('#cdN');if(cn)cn.textContent=s;B.lastAct=now;return}B.cdOn=false;
  if(B.rest){const r=Math.ceil((B.rest-now)/1000);const rn=$('#restN');if(rn)rn.textContent=Math.max(0,r);B.lastAct=now;if(r<=0||B.rest===1){B.rest=null;showOver('');if(B.restTo!=null){const j=B.restTo;B.restTo=null;setPhase(j)}else{B.counter=mkCounter(B.ex);B.alt=altCounter(B.ex);B.altT=[];B.mainT=now;renderHUD()}B.startAt=now+4000}return}
  if($('#over').innerHTML)showOver('');
  if(!B.arena){const atkMs=(B.boss?11000:13000)+2000*S.up.stam;const ch=(now-B.lastAct)/atkMs;$('#atk').style.width=Math.min(100,ch*100)+'%';
@@ -542,7 +560,7 @@ function forge(){
  document.querySelectorAll('.up button[data-u]').forEach(bt=>bt.onclick=()=>{const u=UP.find(x=>x[0]===bt.dataset.u),c=upCost(u,S.up[u[0]]);if(S.gold<c)return;S.gold-=c;S.up[u[0]]++;save();beep(880,.1);setTimeout(()=>beep(1175,.15),90);toast(u[1]+' · рівень '+S.up[u[0]]);forge()});
 }
 function masteryHTML(){return Object.keys(EX).map(e=>{const m=mastery(e);return`<div class="mast"><span><b>${EX[e].n}</b> · ${m.name}</span><span class="mut">${m.next?`${S.tot[e]} / ${m.need} до «${m.next}»`:'вершина'} · рекорд підходу ${S.best[e]}</span><div class="bar"><i style="width:${m.pct*100}%"></i></div></div>`}).join('')}
-$('#plus').onclick=()=>hit(false);$('#swap').onclick=swapPick;
+$('#plus').onclick=()=>hit(false);$('#chips').onclick=e=>{const b=e.target.closest('button[data-j]');if(b&&!b.disabled)switchTo(+b.dataset.j)};
 $('#quit').onclick=()=>{if(!B||B.over)return;if(B.arena){finish(true);return}if(B.rest&&B.restTo==null){const b=B;b.over=true;b.rest=null;showOver('');modal('<h2>Закінчити на сьогодні?</h2><p>Рани ворога збережуться — повертайся будь-коли.</p>',[['Ні, ще підхід',()=>{b.over=false;restScreen('Відпочинок між підходами',b.ex,b.left,30)}],['На карту',endBattle,'btn-main']]);return}endSet(false)};
 $('#flip').onclick=async()=>{facing=facing==='user'?'environment':'user';try{await startCam()}catch(e){toast('Не вдалося перемкнути камеру')}};
 addEventListener('keydown',e=>{if(e.code==='Space'&&B&&!$('#modalHost').innerHTML){e.preventDefault();hit(false)}});
