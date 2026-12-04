@@ -447,8 +447,10 @@ async function startBattle(cfg){
  catch(e){B&&(B.manual=true);$('#cmsg').textContent='Камера недоступна — рахуй кнопкою +1 або пробілом';}
  if(B){B.startAt=performance.now()+5000;requestAnimationFrame(loop)}
 }
+/* Deep squat with hands reaching down looks like a push-up to the arms alone: bent knees + hips well below shoulders = squat. */
+function squatLike(raw,asp){const p=raw.map(q=>({x:q.x*asp,y:q.y,v:q.visibility??1}));for(const[h,k,a,s]of[[23,25,27,11],[24,26,28,12]])if(p[h].v>.5&&p[k].v>.5&&p[a].v>.5&&ang(p[h],p[k],p[a])<120&&p[h].y-p[s].y>.08)return true;return false}
 function altCounter(e){return e==='squat'?mkPushup():e==='pushup'?mkCounter('squat'):null}
-function setPhase(i){B.pi=i;const e=B.ph[i][0];B.ex=e;B.left=B.lefts[i];B.done=0;B.counter=mkCounter(e);B.alt=altCounter(e);B.altN=0;B.lastAct=performance.now();$('#exName').textContent=EX[e].n+(B.ph.length>1?` · фаза ${i+1}/${B.ph.length}`:'');$('#swap').hidden=B.arena||B.lefts.filter(x=>x>0).length<2;renderHUD()}
+function setPhase(i){B.pi=i;const e=B.ph[i][0];B.ex=e;B.left=B.lefts[i];B.done=0;B.counter=mkCounter(e);B.alt=altCounter(e);B.altT=[];B.mainT=performance.now();B.lastAct=performance.now();$('#exName').textContent=EX[e].n+(B.ph.length>1?` · фаза ${i+1}/${B.ph.length}`:'');$('#swap').hidden=B.arena||B.lefts.filter(x=>x>0).length<2;renderHUD()}
 function renderHUD(){
  if(!B)return;const inf=B.left===Infinity;
  $('#bName').textContent=B.f.e+(B.arena?'':` · підхід ${B.set}`);
@@ -486,8 +488,8 @@ function restScreen(title,e,n,sec){
  $('#restGo').onclick=()=>B.rest=1;
 }
 function mismatch(){
- const other=B.ex==='squat'?'pushup':'squat',j=B.ph.findIndex((p,i)=>p[0]===other&&B.lefts[i]>0);B.altN=0;
- if(j>=0){B.over=true;const b=B;modal(`<h2>Це ж ${other==='pushup'?'віджимання':'присідання'}!</h2><p>Зараз фаза «${EX[b.ex].n}». Переключитись на ${EX[other].n.toLowerCase()} — у цього ворога ще ${b.lefts[j]} ${EX[other].u}?</p>`,[['Ні, залишити',()=>{b.over=false;b.lastAct=performance.now()}],['Так, переключити',()=>{b.over=false;setPhase(j);b.startAt=performance.now()+4000},'btn-main']])}
+ const other=B.ex==='squat'?'pushup':'squat',j=B.ph.findIndex((p,i)=>p[0]===other&&B.lefts[i]>0);B.altT=[];
+ if(j>=0){B.over=true;const b=B;modal(`<h2>Це ж ${other==='pushup'?'віджимання':'присідання'}!</h2><p>Зараз фаза «${EX[b.ex].n}». Переключитись на ${EX[other].n.toLowerCase()} — у цього ворога ще ${b.lefts[j]} ${EX[other].u}?</p>`,[['Ні, залишити',()=>{b.over=false;b.noAsk=true;b.lastAct=performance.now()}],['Так, переключити',()=>{b.over=false;setPhase(j);b.startAt=performance.now()+4000},'btn-main']])}
  else{bubble(`Зараз потрібні ${EX[B.ex].n.toLowerCase()}, а не ${EX[other].n.toLowerCase()}!`);$('#cmsg').textContent=`Зараз: ${EX[B.ex].n}`}
 }
 function swapPick(){if(!B||B.over||B.arena)return;const b=B;b.over=true;
@@ -502,13 +504,13 @@ function loop(){
  if(!B)return;requestAnimationFrame(loop);const now=performance.now();
  if(lmk&&stream&&vid.readyState>=2&&vid.currentTime!==lastVT){
   lastVT=vid.currentTime;let lm=null;try{lm=lmk.detectForVideo(vid,now).landmarks[0]}catch(e){}
-  if(lm&&!B.over){const asp=(vid.videoWidth||4)/(vid.videoHeight||3),o=B.counter.feed(lm,now,asp);if(B.alt&&!B.rest&&now>=B.startAt&&B.alt.feed(lm,now,asp).rep&&++B.altN>=2)mismatch();drawSk(lm,o.prog>=1||o.hold);$('#gaugeI').style.height=o.prog*100+'%';$('#gauge').classList.toggle('full',o.prog>=.98);
+  if(lm&&!B.over){const asp=(vid.videoWidth||4)/(vid.videoHeight||3),o=B.counter.feed(lm,now,asp);if(o.rep)B.mainT=now;if(B.alt&&!B.noAsk&&!B.rest&&now>=B.startAt){if(B.alt.feed(lm,now,asp).rep&&!(B.ex==='squat'&&squatLike(lm,asp)))B.altT.push(now);B.altT=B.altT.filter(t=>now-t<12000);if(B.altT.length>=3&&now-B.mainT>8000)mismatch()}drawSk(lm,o.prog>=1||o.hold);$('#gaugeI').style.height=o.prog*100+'%';$('#gauge').classList.toggle('full',o.prog>=.98);
    if(!B.rest&&now>=B.startAt){$('#cmsg').textContent=o.msg;if(o.rep)hit(o.crit)}}
   else if(!lm){drawSk(null);if(now>=B.startAt&&!B.rest)$('#cmsg').textContent='Тебе не видно — стань у кадр повністю'}
  }
  if(B.over)return;
  if(now<B.startAt){const s=Math.ceil((B.startAt-now)/1000);if(B.cd!==s){B.cd=s;showOver(`<div><div class="mut">Зараз</div><div class="disp">${EX[B.ex].n}${B.left===Infinity?'':' ×'+B.left}</div><p class="mut" style="max-width:440px;font-size:14px">${EX[B.ex].hint}</p><div class="disp" style="font-size:64px;color:var(--ink)">${s}</div></div>`)}B.lastAct=now;return}B.cd=0;
- if(B.rest){const r=Math.ceil((B.rest-now)/1000);const rn=$('#restN');if(rn)rn.textContent=Math.max(0,r);B.lastAct=now;if(r<=0||B.rest===1){B.rest=null;showOver('');if(B.restTo!=null){const j=B.restTo;B.restTo=null;setPhase(j)}else{B.counter=mkCounter(B.ex);B.alt=altCounter(B.ex);renderHUD()}B.startAt=now+4000}return}
+ if(B.rest){const r=Math.ceil((B.rest-now)/1000);const rn=$('#restN');if(rn)rn.textContent=Math.max(0,r);B.lastAct=now;if(r<=0||B.rest===1){B.rest=null;showOver('');if(B.restTo!=null){const j=B.restTo;B.restTo=null;setPhase(j)}else{B.counter=mkCounter(B.ex);B.alt=altCounter(B.ex);B.altT=[];B.mainT=now;renderHUD()}B.startAt=now+4000}return}
  if($('#over').innerHTML)showOver('');
  if(!B.arena){const atkMs=(B.boss?11000:13000)+2000*S.up.stam;const ch=(now-B.lastAct)/atkMs;$('#atk').style.width=Math.min(100,ch*100)+'%';
   if(ch>=1){B.lastAct=now;B.combo=0;B.heroHp=Math.max(0,B.heroHp-(B.boss?12:9));const fl=$('#flash');fl.style.transition='none';fl.style.opacity=.35;requestAnimationFrame(()=>{fl.style.transition='opacity .5s';fl.style.opacity=0});beep(110,.3,'sawtooth',.08);bubble(TAUNT[Math.random()*TAUNT.length|0]);renderHUD();if(B.heroHp<=0)endSet(true)}}
