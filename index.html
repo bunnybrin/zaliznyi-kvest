@@ -85,7 +85,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .dmg.crit{color:var(--ember);font-size:42px}
 @keyframes fly{to{transform:translate(var(--dx),-90px) scale(1.2);opacity:0}}
 .cam{position:relative;background:#000;overflow:hidden}
-.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .mirror{transform:scaleX(-1)}
 .hud{position:absolute;left:12px;top:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}
 .cnt{background:#120e1cd9;border-radius:18px;padding:8px 16px}
@@ -202,7 +202,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 const $=s=>document.querySelector(s);
 const EX={
  squat:{n:'Присідання',u:'повт.',hint:'Постав телефон на рівні поясу за 2–3 м, боком або обличчям. У кадрі — від голови до ступнів. Опускайся, доки стегна не будуть паралельні підлозі.'},
- pushup:{n:'Віджимання',u:'повт.',hint:'Постав телефон на підлогу БОКОМ до себе, за 1,5–2 м. Мають бути видні плече, лікоть і кисть. Можна з колін — головне, повна амплітуда.'},
+ pushup:{n:'Віджимання',u:'повт.',hint:'Найпростіше: постав телефон на підлогу перед собою за 1–1,5 м, екраном до тебе, і віджимайся обличчям до нього. Можна й боком. Головне — щоб у кадрі були плечі, лікті й кисті. Можна з колін.'},
  situp:{n:'Прес',u:'повт.',hint:'Ляж БОКОМ до камери, коліна зігнуті. Підіймай корпус до колін і повертайся назад.'},
  jack:{n:'Стрибки «зірочка»',u:'повт.',hint:'Стань ОБЛИЧЧЯМ до камери за 2–3 м. Руки над головою — разом, ноги — ширше; потім назад.'},
  plank:{n:'Планка',u:'сек.',hint:'Ляж БОКОМ до камери. Тримай тіло рівно від плечей до п\'ят — секунди тікають, лише поки ти рівний.'}
@@ -353,7 +353,38 @@ const ang=(a,b,c)=>{let d=Math.abs(Math.atan2(a.y-b.y,a.x-b.x)-Math.atan2(c.y-b.
 const clamp=v=>Math.max(0,Math.min(1,v));
 function side(p){const L=[11,13,15,23,25,27],R=[12,14,16,24,26,28];const sv=a=>a.reduce((s,i)=>s+p[i].v,0);const I=sv(L)>=sv(R)?L:R;return{sh:p[I[0]],el:p[I[1]],wr:p[I[2]],hip:p[I[3]],kn:p[I[4]],an:p[I[5]]}}
 const vis=(...a)=>a.every(q=>q.v>.45);
+/* Push-ups: view-independent adaptive counter. Fuses elbow angle and wrist-to-shoulder height from both arms,
+   normalizes each by its own recent range, so it works side-on or with the phone on the floor in front. */
+function rangeWin(ms){const h=[];return{push(t,v){h.push([t,v]);while(t-h[0][0]>ms)h.shift()},get(){if(h.length<3)return null;const s=h.map(x=>x[1]).sort((a,b)=>a-b);return[s[Math.floor(s.length*.05)],s[Math.floor(s.length*.95)]]}}}
+function mkPushup(){
+ const c={st:'up',lt:null,eH:null,eE:null,aH:rangeWin(6000),aE:rangeWin(6000),aL:rangeWin(6000),lr:-1e9,minE:180,hx:0,hy:0,hm:0};
+ c.feed=(raw,now,asp)=>{
+  const p=raw.map(q=>({x:q.x*asp,y:q.y,v:q.visibility??1}));
+  const o={track:true,prog:0,rep:false,crit:false,msg:''};
+  const dt=c.lt==null?66:Math.min(500,now-c.lt);c.lt=now;const a=1-Math.exp(-dt/90);
+  let H=0,E=0,L=0,w=0;const wr=[];
+  for(const[si,ei,wi]of[[11,13,15],[12,14,16]]){const S=p[si],El=p[ei],W=p[wi],v=Math.min(S.v,El.v,W.v);if(v<.3)continue;
+   H+=(W.y-S.y)*v;E+=ang(S,El,W)*v;L+=(Math.hypot(S.x-El.x,S.y-El.y)+Math.hypot(El.x-W.x,El.y-W.y))*v;w+=v;wr.push(W)}
+  if(!w){o.track=false;o.msg='Не бачу рук — постав телефон так, щоб у кадрі були плечі, лікті й кисті';return o}
+  H/=w;E/=w;L/=w;
+  c.eH=c.eH==null?H:c.eH+(H-c.eH)*a;c.eE=c.eE==null?E:c.eE+(E-c.eE)*a;
+  c.aH.push(now,c.eH);c.aE.push(now,c.eE);c.aL.push(now,L);
+  const rL=c.aL.get(),arm=rL?rL[1]:L,ns=[];
+  const rH=c.aH.get();if(rH&&rH[1]-rH[0]>.22*arm)ns.push((c.eH-rH[0])/(rH[1]-rH[0]));
+  const rE=c.aE.get();if(rE&&rE[1]-rE[0]>28)ns.push((c.eE-rE[0])/(rE[1]-rE[0]));
+  const wx=wr.reduce((t,q)=>t+q.x,0)/wr.length,wy=wr.reduce((t,q)=>t+q.y,0)/wr.length;
+  if(c.st==='up'){c.hx=wx;c.hy=wy}else c.hm=Math.max(c.hm,Math.hypot(wx-c.hx,wy-c.hy)/arm);
+  if(!ns.length){o.msg=c.st==='down'?'Вижми!':'Опускайся';return o}
+  const n=ns.reduce((x,y)=>x+y)/ns.length;o.prog=clamp(1-n);
+  if(c.st==='up'&&n<.35){c.st='down';c.minE=c.eE;c.hm=0}
+  else if(c.st==='down'){c.minE=Math.min(c.minE,c.eE);if(n>.65&&now-c.lr>400){c.st='up';if(c.hm<.5){o.rep=true;c.lr=now;o.crit=c.minE<85}}}
+  o.msg=c.st==='down'?'Вижми!':'Опускайся';
+  return o;
+ };
+ return c;
+}
 function mkCounter(ex){
+ if(ex==='pushup')return mkPushup();
  const c={st:ex==='situp'?'down':'up',sm:null,ext:999,hold:0,lt:0,lr:0,seenUp:false};
  const ema=v=>c.sm=c.sm==null?v:c.sm*.55+v*.45;
  c.feed=(raw,now,asp)=>{
@@ -364,13 +395,6 @@ function mkCounter(ex){
    const m=ema(ang(s.hip,s.kn,s.an));o.prog=clamp((165-m)/70);
    if(c.st==='up'&&m<100){c.st='down';c.ext=m}else if(c.st==='down'){c.ext=Math.min(c.ext,m);if(m>155){c.st='up';o.rep=true;o.crit=c.ext<82}}
    o.msg=c.st==='down'?'Вгору!':m<135?'Нижче…':'Присідай';
-  }else if(ex==='pushup'){
-   if(!vis(s.sh,s.el,s.wr)){o.track=false;o.msg='Стань боком: мають бути видні плече, лікоть і кисть';return o}
-   const dy=s.hip.y-s.sh.y,dx=Math.abs(s.hip.x-s.sh.x);
-   if(s.hip.v>.45&&dy>.14&&dy>1.3*dx){c.st='up';c.sm=null;o.msg='Прийми упор лежачи';return o}
-   const m=ema(ang(s.sh,s.el,s.wr));o.prog=clamp((160-m)/70);
-   if(c.st==='up'&&m<95){c.st='down';c.ext=m}else if(c.st==='down'){c.ext=Math.min(c.ext,m);if(m>145){c.st='up';o.rep=true;o.crit=c.ext<75}}
-   o.msg=c.st==='down'?'Вижми!':m<125?'Нижче…':'Опускайся';
   }else if(ex==='situp'){
    if(!vis(s.sh,s.hip,s.kn)){o.track=false;o.msg='Ляж боком: мають бути видні плече, таз і коліно';return o}
    const m=ema(ang(s.sh,s.hip,s.kn));o.prog=clamp((125-m)/55);
@@ -401,8 +425,8 @@ function drawSk(lm,good){
  if(cv.width!==vid.videoWidth){cv.width=vid.videoWidth||640;cv.height=vid.videoHeight||480}
  cx.clearRect(0,0,cv.width,cv.height);if(!lm)return;
  const W=cv.width,H=cv.height;cx.lineWidth=Math.max(3,W/120);cx.lineCap='round';cx.strokeStyle=good?'#3ddc84':'#ffc83d';
- BONES.forEach(([a,b])=>{if(lm[a].visibility>.4&&lm[b].visibility>.4){cx.beginPath();cx.moveTo(lm[a].x*W,lm[a].y*H);cx.lineTo(lm[b].x*W,lm[b].y*H);cx.stroke()}});
- cx.fillStyle='#fff';[0,11,12,13,14,15,16,23,24,25,26,27,28].forEach(i=>{if(lm[i].visibility>.4){cx.beginPath();cx.arc(lm[i].x*W,lm[i].y*H,W/90,0,7);cx.fill()}});
+ BONES.forEach(([a,b])=>{if(lm[a].visibility>.3&&lm[b].visibility>.3){cx.beginPath();cx.moveTo(lm[a].x*W,lm[a].y*H);cx.lineTo(lm[b].x*W,lm[b].y*H);cx.stroke()}});
+ cx.fillStyle='#fff';[0,11,12,13,14,15,16,23,24,25,26,27,28].forEach(i=>{if(lm[i].visibility>.3){cx.beginPath();cx.arc(lm[i].x*W,lm[i].y*H,W/90,0,7);cx.fill()}});
 }
 /* battle */
 let B=null;
